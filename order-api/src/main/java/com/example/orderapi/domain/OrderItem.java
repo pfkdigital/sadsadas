@@ -20,6 +20,7 @@ import java.util.UUID;
 public class OrderItem {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column(name = "product_name", nullable = false)

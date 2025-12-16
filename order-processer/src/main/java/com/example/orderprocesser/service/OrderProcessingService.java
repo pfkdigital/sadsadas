@@ -28,7 +28,7 @@ public class OrderProcessingService {
         log.debug("Processing order {} - items: {}", event.getOrderId(), event.getPayload());
         
         processedEventRepository.save(
-                ProcessedEvent.builder().eventId(event.getOrderId()).processAt(Instant.now()).build()
+                ProcessedEvent.builder().eventId(event.getOrderId()).processedAt(Instant.now()).build()
         );
 
         log.info("Order {} processed successfully and marked as completed", event.getOrderId());

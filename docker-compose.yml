@@ -1,6 +1,7 @@
 services:
   postgres: 
     image: postgres:16
+    container_name: postgres-db
     environment:
       POSTGRES_USER: myuser
       POSTGRES_PASSWORD: mypassword
@@ -10,14 +11,19 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/init-db:/docker-entrypoint-initdb.d
+    networks:
+      - order-network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U myuser -d mydatabase"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 30s
 
   order-api:
-    build: ./order-api
+    build: 
+      context: ./order-api
+      dockerfile: Dockerfile
     container_name: order-api
     depends_on:
       postgres:
@@ -26,21 +32,43 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/order_api_db
       SPRING_DATASOURCE_USERNAME: myuser
       SPRING_DATASOURCE_PASSWORD: mypassword
+      SPRING_PROFILES_ACTIVE: docker
     ports:
       - "8080:8080"
+    networks:
+      - order-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/orders/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
   
   order-processer:
-    build: ./order-processer
+    build: 
+      context: ./order-processer
+      dockerfile: Dockerfile
     container_name: order-processer
     depends_on:
       postgres:
+        condition: service_healthy
+      order-api:
         condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/order_processor_db
       SPRING_DATASOURCE_USERNAME: myuser
       SPRING_DATASOURCE_PASSWORD: mypassword
+      SPRING_PROFILES_ACTIVE: docker
     ports:
       - "8081:8081"
+    networks:
+      - order-network
+    restart: unless-stopped
+
+networks:
+  order-network:
+    driver: bridge
 
 volumes:
   pgdata:

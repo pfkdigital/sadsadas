@@ -1,5 +1,7 @@
 package com.example.orderapi.event;
 
+import com.example.orderapi.service.EventHttpClient;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -11,9 +13,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 @Component
+@RequiredArgsConstructor
 @Slf4j
 public class InMemoryEventBus implements EventBus {
 
+    private final EventHttpClient eventHttpClient;
     private final Map<Class<?>, List<EventHandler<?>>> subscribers = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
@@ -23,6 +27,19 @@ public class InMemoryEventBus implements EventBus {
         List<EventHandler<?>> handlers = subscribers.getOrDefault(eventType, List.of());
         
         log.debug("Publishing event: {} to {} handler(s)", eventType.getSimpleName(), handlers.size());
+        
+        // Handle HTTP publishing for OrderCreatedEvent
+        if (event instanceof OrderCreatedEvent orderCreatedEvent) {
+            try {
+                log.debug("Sending OrderCreatedEvent via HTTP for orderId: {}", orderCreatedEvent.getOrderId());
+                eventHttpClient.sendOrderCreatedEvent(orderCreatedEvent);
+                log.debug("Successfully sent OrderCreatedEvent via HTTP for orderId: {}", orderCreatedEvent.getOrderId());
+            } catch (Exception ex) {
+                log.error("Failed to send OrderCreatedEvent via HTTP for orderId: {}. Error: {}", 
+                        orderCreatedEvent.getOrderId(), ex.getMessage(), ex);
+                throw new RuntimeException("Failed to publish event via HTTP", ex);
+            }
+        }
         
         if (handlers.isEmpty()) {
             log.warn("No handlers registered for event type: {}", eventType.getSimpleName());
